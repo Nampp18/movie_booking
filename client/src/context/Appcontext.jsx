@@ -8,7 +8,7 @@ import {useAuth, useUser} from '@clerk/clerk-react'
 import { useEffect } from "react";
 
 axios.defaults.baseURL = import.meta.env.VITE_BASE_URL;
-
+axios.defaults.headers.common['ngrok-skip-browser-warning'] = 'true';
 const AppContext = createContext();
 
 export const AppProvider = (props) => {

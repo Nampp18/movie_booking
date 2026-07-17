@@ -19,16 +19,31 @@ app.post('/api/stripe', express.raw({type : "application/json"}), stripeWebhooks
 
 //Middleware 
 app.use(express.json());
-app.use(cors());
+app.use(cors({
+  origin: true, 
+  credentials: true
+}));
 app.use(clerkMiddleware())
 
 //Routes
-app.get('/', (req,res) => {res.send('Server is live!')});
+// app.get('/', (req,res) => {res.send('Server is live!')});
 app.use("/api/inngest", serve({ client: inngest, functions }));
 app.use("/api/show", showRouter);
 app.use("/api/booking", bookingRouter);
 app.use("/api/admin", adminRouter);
 app.use('/api/user', userRouter);
+
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+app.use(express.static(path.join(__dirname, '../client/dist')));
+
+app.get('/*splat', (req, res) => {
+  res.sendFile(path.join(__dirname, '../client/dist/index.html'));
+});
 
 // Listen at port : 3000
 app.listen(port, () => {
