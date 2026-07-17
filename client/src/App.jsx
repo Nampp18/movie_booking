@@ -16,6 +16,7 @@ import Listbookings from './pages/admin/Listbookings'
 import { useAppContext } from './context/Appcontext'
 import { SignIn } from '@clerk/clerk-react'
 import Loading from './components/Loading'
+import BankTransferPayment from './pages/BankTransferPayment'
 
 const App = () => {
   const {user} = useAppContext();
@@ -31,6 +32,7 @@ const App = () => {
         <Route exact path="/movies/:id/:date" element={<SeatLayout />} />
         <Route exact path="/my-bookings" element={<MyBooking />} />
         <Route exact path="/loading/:nextUrl" element={<Loading/>} />
+        <Route exact path="/payment/bank-transfer/:bookingId" element={<BankTransferPayment/>} />
         <Route exact path="/favourites" element={<Favourite />} />
       <Route exact path="/admin/*" element={user ? <Layout/> : (
         <div className='min-h-screen flex items-center justify-center'>

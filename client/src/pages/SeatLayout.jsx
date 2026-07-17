@@ -42,7 +42,7 @@ const SeatLayout = () => {
     }
   }
 
-  const createBooking = async() => {
+  const createBooking = async(paymentMethod) => {
     try {
       if(!user) {
         return toast.error('Please login to proceed');
@@ -52,12 +52,18 @@ const SeatLayout = () => {
         return toast.error('Please select time and seat first');
       }
 
-      const {data} = await axios.post(`/api/booking/create`, {showId : selectedTime.showId , selectedSeats}, {
+      const {data} = await axios.post(`/api/booking/create`, {showId : selectedTime.showId , selectedSeats, paymentMethod}, {
         headers : {
                 Authorization : `Bearer ${await getToken()}`
             }})
             if(data.success) {
-              window.location.href = data.url;
+              if (data.paymentMethod === 'bank_transfer') {
+                navigate(`/payment/bank-transfer/${data.bookingId}`, {
+                  state: { qrUrl: data.qrUrl, bankInfo: data.bankInfo }
+                });
+              } else {
+                window.location.href = data.url;
+              }
             }else {
               toast.error(data.message);
             }
@@ -156,8 +162,9 @@ const SeatLayout = () => {
             ))}
           </div>
         </div>
-        <div className='flex justify-center mt-10 max-md:mt-0'>
-          <button onClick={createBooking} className='flex gap-2 px-8 py-3 text-md bg-primary hover:bg-primary-dull rounded-full transtion font-medium cursor-pointer max-md:px-5 max-md:text-sm my-5 max-md:pb-2'>Proceed to checkout<ArrowRight className='hover:translate-x-1 transition duration-300 max-md:w-5 max-md:pb-1' /></button>
+        <div className='flex flex-col sm:flex-row gap-3 justify-center mt-10 max-md:mt-0'>
+          <button onClick={() => createBooking('stripe')} className='flex gap-2 px-8 py-3 text-md bg-primary hover:bg-primary-dull rounded-full transtion font-medium cursor-pointer max-md:px-5 max-md:text-sm my-5 max-md:pb-2'>Thanh toán bằng thẻ<ArrowRight className='hover:translate-x-1 transition duration-300 max-md:w-5 max-md:pb-1' /></button>
+          <button onClick={() => createBooking('bank_transfer')} className='flex gap-2 px-8 py-3 text-md border border-primary text-primary hover:bg-primary/10 rounded-full transtion font-medium cursor-pointer max-md:px-5 max-md:text-sm my-5 max-md:pb-2'>Chuyển khoản ngân hàng<ArrowRight className='hover:translate-x-1 transition duration-300 max-md:w-5 max-md:pb-1' /></button>
         </div>
       </div>
     </div>

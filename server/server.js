@@ -10,12 +10,15 @@ import bookingRouter from './Routes/bookingrouter.js';
 import adminRouter from './Routes/adminrouter.js';
 import userRouter from './Routes/userrouter.js';
 import { stripeWebhooks } from './Control/Stripewebhooks.js';
+import { sepayWebhook } from './Control/Sepaywebhooks.js';
+import { clerkWebhook } from './Control/Clerkwebhooks.js';
 
 const app = express();
 const port = 3000;
 await mongoConnect();
 
 app.post('/api/stripe', express.raw({type : "application/json"}), stripeWebhooks);
+app.post('/api/clerk', express.raw({type : "application/json"}), clerkWebhook);
 
 //Middleware 
 app.use(express.json());
@@ -32,6 +35,7 @@ app.use("/api/show", showRouter);
 app.use("/api/booking", bookingRouter);
 app.use("/api/admin", adminRouter);
 app.use('/api/user', userRouter);
+app.post('/api/sepay-webhook', sepayWebhook);
 
 import path from 'path';
 import { fileURLToPath } from 'url';

@@ -19,11 +19,11 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",
     "express": "^5.1.0",
-    "inngest": "^3.40.1",
+    "inngest": "^4.13.0",
     "mongoose": "^8.16.3",
     "nodemailer": "^7.0.5",
     "stripe": "^18.3.0",
-    "svix": "^1.69.0"
+    "svix": "^1.97.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

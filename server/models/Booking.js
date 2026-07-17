@@ -7,7 +7,9 @@ const bookingSchema = new Schema({
     amount: {type: Number,required:true},
     bookedseats: {type: Array,required: true},
     isPaid: { type : Boolean, default: false},
-    paymentLink : {type : String}
+    paymentLink : {type : String},
+    paymentMethod: { type: String, enum: ['stripe', 'bank_transfer'], default: 'stripe' },
+    transferContent: { type: String }
 },{timestamps:true});
 
 export default mongoose.model('Booking', bookingSchema);

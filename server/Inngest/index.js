@@ -9,8 +9,7 @@ import Movie from "../models/Movie.js";
 export const inngest = new Inngest({ id: "movie-ticket-booking" });
 
 const userCreated = inngest.createFunction(
-    { id: 'create-user' },
-    { event: 'clerk/user.created' },
+    { id: 'create-user', triggers: { event: 'clerk/user.created' } },
     async ({ event }) => {
         const { id, first_name, last_name, email_addresses, image_url } = event.data;
         const userdata = {
@@ -23,8 +22,7 @@ const userCreated = inngest.createFunction(
     }
 )
 const userUpdated = inngest.createFunction(
-    { id: 'update-user' },
-    { event: 'clerk/user.updated' },
+    { id: 'update-user', triggers: { event: 'clerk/user.updated' } },
     async ({ event }) => {
         const { id, first_name, last_name, email_addresses, image_url } = event.data;
         const userdata = {
@@ -37,8 +35,7 @@ const userUpdated = inngest.createFunction(
     }
 )
 const userDeleted = inngest.createFunction(
-    { id: 'delete-user' },
-    { event: 'clerk/user.deleted' },
+    { id: 'delete-user', triggers: { event: 'clerk/user.deleted' } },
     async ({ event }) => {
         const { id } = event.data;
         await User.findByIdAndDelete(id);
@@ -46,8 +43,7 @@ const userDeleted = inngest.createFunction(
 )
 
 const releaseSeatsandDeletebooking = inngest.createFunction(
-    { id: 'relese-seats-delete-booking' },
-    { event: 'app/checkpayment' },
+    { id: 'relese-seats-delete-booking', triggers: { event: 'app/checkpayment' } },
     async ({ event, step }) => {
         const tenminutes = new Date(Date.now() + 10 * 60 * 1000);
         await step.sleepUntil('Wait-for-10-minutes', tenminutes);
@@ -68,8 +64,7 @@ const releaseSeatsandDeletebooking = inngest.createFunction(
 )
 
 export const cleanupOldData = inngest.createFunction(
-  { id: "cleanup-old-bookings-shows" },
-  { cron: "0 0 1 1,7 *" }, // Runs at 00:00 on Jan 1 and Jul 1
+  { id: "cleanup-old-bookings-shows", triggers: { cron: "0 0 1 1,7 *" } }, // Runs at 00:00 on Jan 1 and Jul 1
   async ({ step }) => {
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
@@ -97,8 +92,7 @@ export const cleanupOldData = inngest.createFunction(
 
 
 const sendbookingEmail = inngest.createFunction(
-    { id: "send-booking-confirmation-mail" },
-    { event: 'app/show.booked' },
+    { id: "send-booking-confirmation-mail", triggers: { event: 'app/show.booked' } },
     async ({ event }) => {
         const { bookingId } = event.data;
 
@@ -112,7 +106,14 @@ const sendbookingEmail = inngest.createFunction(
             }).populate('user');
 
             if (!booking || !booking.user || !booking.show || !booking.show.movie) {
-                console.warn(`Booking or related data missing for booking ID ${bookingId}`);
+                console.warn(`Booking or related data missing for booking ID ${bookingId}`, {
+                    bookingExists: !!booking,
+                    userExists: !!booking?.user,
+                    showExists: !!booking?.show,
+                    movieExists: !!booking?.show?.movie,
+                    rawUserField: booking?.user,
+                    rawShowField: booking?.show,
+                });
                 return;
             }
 
@@ -162,8 +163,7 @@ const sendbookingEmail = inngest.createFunction(
 );
 
 const sendNewMovieEmail = inngest.createFunction(
-    { id: 'send-new-movie-notification' },
-    { event: 'app/show.added' },
+    { id: 'send-new-movie-notification', triggers: { event: 'app/show.added' } },
     async ({ event }) => {
         const { movieId } = event.data;
         const users = await User.find({});

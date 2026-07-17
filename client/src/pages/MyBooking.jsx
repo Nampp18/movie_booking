@@ -70,7 +70,12 @@ const MyBooking = () => {
               <p className="font-semibold text-2xl">
                 {currency} {data.amount}
               </p>
-              {!data.isPaid && <Link to={data.paymentLink} className='px-4 py-1.5 mb-2 text-sm bg-primary hover:bg-primary-dull rounded-full transition font-medium cursor-pointer'>Pay Now</Link>}
+              {!data.isPaid && data.paymentMethod === 'bank_transfer' && (
+                <Link to={`/payment/bank-transfer/${data._id}`} className='px-4 py-1.5 mb-2 text-sm bg-primary hover:bg-primary-dull rounded-full transition font-medium cursor-pointer'>Pay Now</Link>
+              )}
+              {!data.isPaid && data.paymentMethod !== 'bank_transfer' && (
+                <Link to={data.paymentLink} className='px-4 py-1.5 mb-2 text-sm bg-primary hover:bg-primary-dull rounded-full transition font-medium cursor-pointer'>Pay Now</Link>
+              )}
               </div>
               <p>Total Tickets: <span className="font-semibold">{data.bookedseats.length}</span></p>
               <p>

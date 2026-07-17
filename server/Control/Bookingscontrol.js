@@ -20,12 +20,36 @@ export const checkavailabilty = async (showId, selectedSeats) => {
     }
 }
 
+// Builds a VietQR image URL + bank info for a booking
+const buildBankTransferInfo = (booking) => {
+    const bankBin = process.env.BANK_BIN;
+    const accountNumber = process.env.BANK_ACCOUNT_NUMBER;
+    const accountName = process.env.BANK_ACCOUNT_NAME;
+    const content = booking.transferContent;
+    const amount = booking.amount;
+
+    const qrUrl = `https://img.vietqr.io/image/${bankBin}-${accountNumber}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(accountName)}`;
+
+    return {
+        qrUrl,
+        bankInfo: {
+            bankName: process.env.BANK_NAME || '',
+            bankBin,
+            accountNumber,
+            accountName,
+            amount,
+            content,
+        }
+    };
+}
+
 // Create a booking for a specific show
 export const createBooking = async (req, res) => {
     try {
         const { userId } = req.auth();
-        const { showId, selectedSeats } = req.body;
+        const { showId, selectedSeats, paymentMethod } = req.body;
         const origin = req.headers.origin;
+        const method = paymentMethod === 'bank_transfer' ? 'bank_transfer' : 'stripe';
 
         const isAvailable = await checkavailabilty(showId, selectedSeats);
         if (!isAvailable) {
@@ -36,7 +60,8 @@ export const createBooking = async (req, res) => {
             user: userId,
             show: showId,
             amount: show.showprice * selectedSeats.length,
-            bookedseats: selectedSeats
+            bookedseats: selectedSeats,
+            paymentMethod: method,
         })
         selectedSeats.forEach((seat) => {
             return show.occupiedSeats[seat] = true;
@@ -44,21 +69,43 @@ export const createBooking = async (req, res) => {
         show.markModified('occupiedSeats');
         await show.save();
 
-        // Stripe gateway
+        // Always release seats + delete booking if unpaid after 10 minutes
+        await inngest.send({
+            name: "app/checkpayment",
+            data: {
+                bookingId: booking._id.toString(),
+            }
+        })
+
+        if (method === 'bank_transfer') {
+            // Short reference code so it's easy to spot in the bank transfer content
+            const transferContent = `${process.env.SEPAY_TRANSFER_PREFIX || 'QS'}${booking._id.toString().slice(-8).toUpperCase()}`;
+            booking.transferContent = transferContent;
+            await booking.save();
+
+            const { qrUrl, bankInfo } = buildBankTransferInfo(booking);
+
+            return res.json({
+                success: true,
+                paymentMethod: 'bank_transfer',
+                bookingId: booking._id.toString(),
+                qrUrl,
+                bankInfo,
+            });
+        }
+
+        // Stripe gateway (VND is a zero-decimal currency for Stripe: no *100 needed)
         const stripeInstance = new Stripe(`${process.env.STRIPE_SECRET_KEY}`);
-        const conversionRate = 86;
-        const inrAmount = booking.amount;
-        const usdAmount = inrAmount / conversionRate;
-        const unitAmountInCents = Math.floor(usdAmount * 100);
+        const unitAmount = Math.round(booking.amount);
 
         const line_items = [
             {
                 price_data: {
-                    currency: 'usd',
+                    currency: 'vnd',
                     product_data: {
                         name: show.movie.originalTitle,
                     },
-                    unit_amount: unitAmountInCents,
+                    unit_amount: unitAmount,
                 },
                 quantity: 1,
             }
@@ -76,16 +123,9 @@ export const createBooking = async (req, res) => {
         booking.paymentLink = session.url;
         await booking.save();
 
-        await inngest.send({
-            name: "app/checkpayment",
-            data: {
-                bookingId: booking._id.toString(),
-            }
-        })
-
-        res.json({ success: true, url: session.url });
+        res.json({ success: true, paymentMethod: 'stripe', url: session.url });
     } catch (error) {
-        console.error("Stripe session error:", error);
+        console.error("Booking creation error:", error);
         res.json({ success: false, message: error.message });
     }
 }
@@ -97,6 +137,39 @@ export const getoccupiedSeats = async (req, res) => {
         const occupiedSeats = Object.keys(showdata.occupiedSeats);
 
         res.json({ success: true, occupiedSeats });
+    } catch (error) {
+        res.json({ success: false, message: error.message });
+    }
+}
+
+// Lightweight polling endpoint used by the bank-transfer waiting page
+export const getBookingStatus = async (req, res) => {
+    try {
+        const { bookingId } = req.params;
+        const booking = await Booking.findById(bookingId);
+        if (!booking) {
+            return res.json({ success: false, message: "Booking not found" });
+        }
+        res.json({ success: true, isPaid: booking.isPaid });
+    } catch (error) {
+        res.json({ success: false, message: error.message });
+    }
+}
+
+// Re-fetch bank transfer info for an already-created bank_transfer booking
+// (used by "Pay Now" on the My Bookings page)
+export const getBankInfo = async (req, res) => {
+    try {
+        const { bookingId } = req.params;
+        const booking = await Booking.findById(bookingId);
+        if (!booking || booking.paymentMethod !== 'bank_transfer') {
+            return res.json({ success: false, message: "Booking not found" });
+        }
+        if (booking.isPaid) {
+            return res.json({ success: false, message: "Booking already paid" });
+        }
+        const { qrUrl, bankInfo } = buildBankTransferInfo(booking);
+        res.json({ success: true, bookingId: booking._id.toString(), qrUrl, bankInfo });
     } catch (error) {
         res.json({ success: false, message: error.message });
     }
